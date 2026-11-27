@@ -1,40 +1,71 @@
-# pulsekeeper v.1.0
+# pulsekeeper
 
-**Pulsekeeper** - myself study service monitoring and status page.
+**Pulsekeeper** is a learning project: a service that monitors websites and displays their status.
+
+## Status
+* **Environment:** Ubuntu 26.04.1 LTS virtual machine.
+* **Installed tools:**
+  * `curl` (8.18.0)
+  * `python3` (3.14.4)
+  * `git` (2.53.0)
+* SSH connection to GitHub has been set up.
+* **The service itself:** not implemented yet.
+* **Next step:** write the first Bash script to check an address.
 
 ## Idea
 
-Service one time in N sec checks list addresses and ports, writes results in PostgreSQL, and show status page, and get metrics for Prometheus.
+The service will check a list of addresses and ports every N seconds, write the results to PostgreSQL, show a status page, and expose metrics for Prometheus.
 
 ## Stack
 
-* Date 26.11.2026
-**Language** - Bash
-* Later:
- * **Database** - PostgreSQL;
- * **Monitoring** - Prometheus;
- * **Language** - Python.
+**Now:**
+* **Language:** Bash
 
-## Install and start
+**Later:**
+* **Database:** PostgreSQL
+* **Monitoring:** Prometheus
+* **Language:** Python
 
-1. Clone this repository:
-   ```bash
-   git clone git@github.com:nebogatovser-byte/puslekeeper.git
-   cd pulsekeeper
-   ```
+## How to reproduce
 
-2. Install requirements:
-   ```bash
-   # example for Python
-   pip install -r requirements.txt
-   ```
+### Requirements
 
-3. Настройте переменные окружения:
-   ```bash
-   cp .env.example .env
-   ```
+- A Linux machine with Bash (tested on Ubuntu 26.04.1 LTS).
+- `git`, `curl`, and `python3` installed.
 
-4. Start project:
-   ```bash
-   python main.py
-   ```
+Verify the tools:
+
+```bash
+git --version
+curl --version
+python3 --version
+```
+
+Each command should print a version. If a tool is missing, install it with `apt`.
+
+### Clone the repository
+
+Use the HTTPS URL — it works for a public repository without an SSH key:
+
+```bash
+git clone https://github.com/nebogatovser-byte/pulsekeeper.git
+cd pulsekeeper
+```
+
+### Verify
+
+Check that the clone succeeded and you are inside the project:
+
+```bash
+ls -la
+```
+
+You should see this `README.md` and the other project files.
+
+Optional — confirm the remote points at GitHub:
+
+```bash
+git remote -v
+```
+
+The output should contain `https://github.com/nebogatovser-byte/pulsekeeper.git`.
