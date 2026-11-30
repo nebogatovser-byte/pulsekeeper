@@ -1,6 +1,7 @@
 # pulsekeeper
 
 **Pulsekeeper** is a learning project: a service that monitors websites and displays their status.
+**Disclaimer:** this project is not affiliated with the commercial service Pulsekeep.
 
 ## Status
 * **Environment:** Ubuntu 26.04.1 LTS virtual machine.
