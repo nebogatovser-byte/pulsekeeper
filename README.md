@@ -44,6 +44,11 @@ python3 --version
 
 Each command should print a version. If a tool is missing, install it with `apt`.
 
+```bash
+sudo apt update
+sudo apt install git curl python3
+```
+
 ### Clone the repository
 
 Use the HTTPS URL — it works for a public repository without an SSH key:
