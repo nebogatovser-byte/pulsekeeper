@@ -1,0 +1,7 @@
+[Unit]
+Description=Run script.sh pulsekeeper
+
+[Service]
+Type=oneshot
+User=user
+ExecStart=/home/user/pulsekeeper/script.sh https://example.com
