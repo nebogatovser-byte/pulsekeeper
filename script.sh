@@ -23,8 +23,10 @@ fi
 # блок записи в лог при успешных и ошибочных запросах
 if [[ "$code" == 2* ]] || [[ "$code" == 3* ]]; then
    echo "$ts OK $time" >> /var/log/pulsekeeper/keeper.log
+   echo "$ts OK $time" > /var/www/html/pulsekeeper/index.html
    exit 0
 else
    echo "$ts FAIL $time" >> /var/log/pulsekeeper/keeper.log
+   echo "$ts FAIL $time" > /var/www/html/pulsekeeper/index.html
    exit 1
 fi
