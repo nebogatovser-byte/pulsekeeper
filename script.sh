@@ -25,6 +25,6 @@ if [[ "$code" == 2* ]] || [[ "$code" == 3* ]]; then
    echo "$ts OK $time" | tee /var/www/html/pulsekeeper/index.html | tee -a /var/log/pulsekeeper/keeper.log
    exit 0
 else
-   echo "$ts FAIL $time" | tee /var/www/html/pulsekeeper/index.html | tee -a /var/log/pulsekeeper/keeper.log
+   echo "$ts FAIL $time" | tee /var/www/html/pulsekeeper/index.html | tee -a /var/log/pulsekeeper/keeper.log 1>&2
    exit 1
 fi
