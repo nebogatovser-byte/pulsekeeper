@@ -11,14 +11,29 @@ The planned direction is to support multiple addresses and ports, store monitori
 
 ## 2. Architecture
 ### How It Works
+1. `pulsekeeper.timer` triggers `pulsekeeper.service` every minute.
+2. `pulsekeeper.service` runs the Bash monitoring script as the `user` account and passes the target URL as an argument.
+3. The script checks whether the URL argument was provided, then sends an HTTP request using `curl` with a 30-second timeout.
+4. The script retrieves the HTTP response code and total request time. HTTP 2xx and 3xx responses are classified as `OK`; all other responses and request errors are classified as `FAIL`.
+5. Detailed `curl` error messages are appended to the log file with an `ERROR` prefix. The monitoring result, including the timestamp, status, and response time, is also appended to the log.
+6. The same monitoring result overwrites `index.html`, which is served by Nginx over HTTP.
 ### HTTP Status Policy
-- HTTP 2xx and 3xx responses are treated as OK.
-- All other HTTP responses and request errors are treated as FAIL.
-- Connection errors, DNS errors and timeouts are treated as FAIL.
-- curl has a maximum execution time of 30 seconds.
-- HTTP redirects are not followed automatically.
+- HTTP 2xx responses are classified as `OK`.
+- HTTP 3xx responses are also classified as `OK`.
+- HTTP 4xx and 5xx responses are classified as `FAIL`.
+- HTTP redirects are not followed automatically. The script evaluates the response from the original URL.
+- If no HTTP response code is received, for example due to a DNS or connection error, `curl` returns `000`, which the script classifies as `FAIL`.
+- Each request has a maximum execution time of 30 seconds, enforced by `--max-time 30`.
 ### Logging
+- Monitoring results are appended to `/var/log/pulsekeeper/keeper.log`. Previous entries are preserved.
+- Each result entry contains a timestamp, monitoring status (`OK` or `FAIL`), and total request time in seconds.
+- Error messages from `curl` are captured in a temporary file (`/tmp/pulsekeeper_curl_err`) and appended to the main log with an `ERROR` prefix.
+- The status file `/var/www/html/pulsekeeper/index.html` is overwritten on each run with the latest monitoring result.
 ### Scheduling
+- `pulsekeeper.timer` is configured to trigger the monitoring service once every minute using the `OnCalendar` directive.
+- The timer activates `pulsekeeper.service`. Both units share the same base name, so systemd associates them automatically.
+- `pulsekeeper.service` uses the `Type=oneshot` setting. It runs the monitoring script once and exits after execution.
+- The timer is enabled to start automatically at system boot.
 
 ## 3. Features
 ### Implemented
@@ -52,15 +67,45 @@ The planned direction is to support multiple addresses and ports, store monitori
 
 ## 5. Installation and Deployment
 ### Requirements
-- Ubuntu Linux (tested on Ubuntu 26.04.1 LTS)
-- Bash
-- Git
-- curl
-- Nginx
-- systemd
-### Clone Repository
+- Ubuntu Linux 26.04.1 LTS (tested).
+- A user account with sudo privileges.
+- Bash and systemd (included with Ubuntu).
+- Git.
+- curl.
+- Nginx.
 ### Install Dependencies
+Update the package lists and install the required packages:
+```bash
+sudo apt update
+sudo apt install -y git curl nginx
+```
+### Clone Repository
+Clone the public repository using HTTPS:
+```bash
+git clone https://github.com/nebogatovser-byte/pulsekeeper.git
+cd pulsekeeper
+```
+HTTPS allows cloning a public repository without SSH authentication. SSH access requires an authorized SSH key.
 ### Configure Permissions
+Create the directories required for monitoring logs and the status page:
+```bash
+sudo mkdir -p /var/log/pulsekeeper
+sudo mkdir -p /var/www/html/pulsekeeper
+```
+Set the directory ownership to the user running the monitoring service:
+```bash
+SERVICE_USER="$(id -un)"
+SERVICE_GROUP="$(id -gn)"
+
+sudo chown -R "$SERVICE_USER:$SERVICE_GROUP" /var/log/pulsekeeper
+sudo chown -R "$SERVICE_USER:$SERVICE_GROUP" /var/www/html/pulsekeeper
+```
+Set directory permissions:
+```bash
+sudo chmod 700 /var/log/pulsekeeper
+sudo chmod 755 /var/www/html/pulsekeeper
+```
+The monitoring service runs as user, allowing it to write monitoring results to both directories. Nginx can read the status page.
 ### Configure systemd
 ### Configure Nginx
 
