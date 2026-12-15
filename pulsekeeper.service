@@ -4,5 +4,4 @@ Description=Run script.sh pulsekeeper
 [Service]
 Type=oneshot
 User=user
-SuccessExitStatus=1
 ExecStart=/home/user/pulsekeeper/script.sh https://example.com
