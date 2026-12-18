@@ -6,9 +6,13 @@ if [ -z "$1"  ]; then
     exit 1
 fi
 
-#передаю переменные (время для лога, файл ошибок curl)
+#передаю переменные (время для лога, файл ошибок curl).
 ts=$(date '+%Y-%m-%d %H:%M:%S')
-errfile=/tmp/pulsekeeper_curl_err
+errfile=$(mktemp /tmp/pulsekeeper-curl.XXXXXX) || {
+   echo "Failed to create temporary file" >&2
+   exit 1
+}
+trap 'rm -f -- "$errfile"' EXIT
 
 # результата команды curl передаёт на read два значения (код ответа и время ответа)
 read code time <<< "$(curl -sS -o /dev/null --max-time 30  -w '%{http_code} %{time_total}' "$1" 2>"$errfile")"
