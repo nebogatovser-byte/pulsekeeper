@@ -12,7 +12,7 @@ The planned direction is to support multiple addresses and ports, store monitori
 ## 2. Architecture
 ### How It Works
 1. `pulsekeeper.timer` triggers `pulsekeeper.service` every minute.
-2. `pulsekeeper.service` runs the Bash monitoring script as the `user` account and passes the target URL as an argument.
+2. `pulsekeeper.service` runs the Bash monitoring script as the `pulsekeeper` system account and passes the target URL as an argument.
 3. The script checks whether the URL argument was provided, then sends an HTTP request using `curl` with a 30-second timeout.
 4. The script retrieves the HTTP response code and total request time. HTTP 2xx and 3xx responses are classified as `OK`; all other responses and request errors are classified as `FAIL`.
 5. Detailed `curl` error messages are appended to the log file with an `ERROR` prefix. The monitoring result, including the timestamp, status, and response time, is also appended to the log.
@@ -27,7 +27,7 @@ The planned direction is to support multiple addresses and ports, store monitori
 ### Logging
 - Monitoring results are appended to `/var/log/pulsekeeper/keeper.log`. Previous entries are preserved.
 - Each result entry contains a timestamp, monitoring status (`OK` or `FAIL`), and total request time in seconds.
-- Error messages from `curl` are captured in a temporary file (`/tmp/pulsekeeper_curl_err`) and appended to the main log with an `ERROR` prefix.
+- - Error messages from `curl` are captured in a temporary file created via `mktemp` (automatically removed on exit using `trap`) and appended to the main log with an `ERROR` prefix.
 - The status file `/var/www/html/pulsekeeper/index.html` is overwritten on each run with the latest monitoring result.
 ### Scheduling
 - `pulsekeeper.timer` is configured to trigger the monitoring service once every minute using the `OnCalendar` directive.
@@ -86,31 +86,54 @@ git clone https://github.com/nebogatovser-byte/pulsekeeper.git
 cd pulsekeeper
 ```
 HTTPS allows cloning a public repository without SSH authentication. SSH access requires an authorized SSH key.
-### Configure Permissions
-Create the directories required for monitoring logs and the status page:
+### Configure User and Permissions
+Create a dedicated system user without a login shell:
 ```bash
-sudo mkdir -p /var/log/pulsekeeper
-sudo mkdir -p /var/www/html/pulsekeeper
+sudo useradd -r -s /usr/sbin/nologin pulsekeeper
 ```
-Set the directory ownership to the user running the monitoring service:
+Create the directories for logs and the web status page, then assign ownership and permissions:
 ```bash
-SERVICE_USER="$(id -un)"
-SERVICE_GROUP="$(id -gn)"
-
-sudo chown -R "$SERVICE_USER:$SERVICE_GROUP" /var/log/pulsekeeper
-sudo chown -R "$SERVICE_USER:$SERVICE_GROUP" /var/www/html/pulsekeeper
-```
-Set directory permissions:
-```bash
+sudo mkdir -p /var/log/pulsekeeper /var/www/html/pulsekeeper
+sudo chown -R pulsekeeper:pulsekeeper /var/log/pulsekeeper /var/www/html/pulsekeeper
 sudo chmod 700 /var/log/pulsekeeper
 sudo chmod 755 /var/www/html/pulsekeeper
 ```
-The monitoring service runs as user, allowing it to write monitoring results to both directories. Nginx can read the status page.
+The service runs as `pulsekeeper` and writes to both directories, while Nginx can read the public status page.
 ### Configure systemd
+Install the monitoring script and copy the `systemd` unit files:
+```bash
+sudo install -m 755 script.sh /usr/local/bin/pulsekeeper
+sudo cp pulsekeeper.service pulsekeeper.timer /etc/systemd/system/
+```
+Reload `systemd` and enable the timer:
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now pulsekeeper.timer
+```
 ### Configure Nginx
+Nginx serves `/var/www/html` by default on Ubuntu. Ensure the service is running so the status page is accessible at `http://<server-ip>/pulsekeeper/`:
+```bash
+sudo systemctl enable --now nginx
+```
 
 ## 6. Verification and Troubleshooting
 ### Verification
+Trigger a manual check and verify timer scheduling, logs, and the web endpoint:
+```bash
+sudo systemctl start pulsekeeper.service
+systemctl status pulsekeeper.timer
+cat /var/log/pulsekeeper/keeper.log
+curl -i http://localhost/pulsekeeper/
+```
 ### Troubleshooting
+Inspect service logs and unit state if checks fail or the status page does not update:
+```bash
+systemctl status pulsekeeper.service
+journalctl -u pulsekeeper.service -n 20 --no-pager
+```
 
 ## 7. Roadmap
+- **Phase 1 (Completed):** Bash availability checker, isolated `pulsekeeper` system user, `systemd` timer, and static Nginx status page.
+- **Phase 2:** Python worker supporting multiple HTTP/TCP targets via configuration file.
+- **Phase 3:** Persistent check history in PostgreSQL.
+- **Phase 4:** Prometheus metrics exporter and Grafana dashboard.
