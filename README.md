@@ -14,10 +14,11 @@ The planned direction is to support multiple addresses and ports, store monitori
 1. `pulsekeeper.timer` triggers `pulsekeeper.service` every minute.
 2. `pulsekeeper.service` runs the Bash monitoring script as the `pulsekeeper` system account and passes the target URL as an argument.
 3. The script checks whether the URL argument was provided, then sends an HTTP request using `curl` with a 30-second timeout.
-4. The script retrieves the HTTP response code and total request time. HTTP 2xx and 3xx responses are classified as `OK`; all other responses and request errors are classified as `FAIL`.
+4. The script retrieves the HTTP response code, total request time, and curl exit status. A check is classified as `OK` only if curl exits successfully (exit code 0) and the HTTP response code is 2xx or 3xx. All other results are classified as `FAIL`.
 5. Detailed `curl` error messages are appended to the log file with an `ERROR` prefix. The monitoring result, including the timestamp, status, and response time, is also appended to the log.
 6. The same monitoring result overwrites `index.html`, which is served by Nginx over HTTP.
 ### HTTP Status Policy
+- A check is classified as `OK` only when curl exits with code 0 and the HTTP response code is in the 2xx or 3xx range.
 - HTTP 2xx responses are classified as `OK`.
 - HTTP 3xx responses are also classified as `OK`.
 - HTTP 4xx and 5xx responses are classified as `FAIL`.
@@ -27,7 +28,7 @@ The planned direction is to support multiple addresses and ports, store monitori
 ### Logging
 - Monitoring results are appended to `/var/log/pulsekeeper/keeper.log`. Previous entries are preserved.
 - Each result entry contains a timestamp, monitoring status (`OK` or `FAIL`), and total request time in seconds.
-- - Error messages from `curl` are captured in a temporary file created via `mktemp` (automatically removed on exit using `trap`) and appended to the main log with an `ERROR` prefix.
+- Error messages from `curl` are captured in a temporary file created via `mktemp` (automatically removed on exit using `trap`) and appended to the main log with an `ERROR` prefix.
 - The status file `/var/www/html/pulsekeeper/index.html` is overwritten on each run with the latest monitoring result.
 ### Scheduling
 - `pulsekeeper.timer` is configured to trigger the monitoring service once every minute using the `OnCalendar` directive.
@@ -39,8 +40,8 @@ The planned direction is to support multiple addresses and ports, store monitori
 ### Implemented
 - Accepts a target URL as a command-line argument.
 - Checks website availability using `curl`.
-- Evaluates the HTTP response code and measures the total request time.
-- Treats HTTP responses with 2xx and 3xx status codes as `OK`.
+- Evaluates both the curl exit status and the HTTP response code.
+- Treats a check as `OK` only when curl exits successfully and the HTTP response code is 2xx or 3xx.
 - Treats all other HTTP responses and request errors as `FAIL`.
 - Limits each request to 30 seconds.
 - Returns exit code `0` for `OK` and `1` for `FAIL`.
@@ -122,7 +123,7 @@ Trigger a manual check and verify timer scheduling, logs, and the web endpoint:
 ```bash
 sudo systemctl start pulsekeeper.service
 systemctl status pulsekeeper.timer
-cat /var/log/pulsekeeper/keeper.log
+sudo cat /var/log/pulsekeeper/keeper.log
 curl -i http://localhost/pulsekeeper/
 ```
 ### Troubleshooting

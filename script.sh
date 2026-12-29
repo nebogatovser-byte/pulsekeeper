@@ -14,8 +14,12 @@ errfile=$(mktemp /tmp/pulsekeeper-curl.XXXXXX) || {
 }
 trap 'rm -f -- "$errfile"' EXIT
 
-# результата команды curl передаёт на read два значения (код ответа и время ответа)
-read code time <<< "$(curl -sS -o /dev/null --max-time 30  -w '%{http_code} %{time_total}' "$1" 2>"$errfile")"
+# Выполняю HTTP-запрос и сохраняю его вывод в curl_output
+curl_output=$(curl -sS -o /dev/null --max-time 30 -w '%{http_code} %{time_total}' "$1" 2>"$errfile")
+# Сохраняю код завершения curl в curl_status
+curl_status=$?
+# Разбираю вывод curl: HTTP-код ответа и время выполнения
+read -r code time <<< "$curl_output"
 
 # Проверяется errfile (были ли ошибки curl). Если да, то их необходимо забрать и записать в основной лог keeper.log
 if [ -s "$errfile" ]; then
@@ -25,7 +29,7 @@ if [ -s "$errfile" ]; then
 fi
 
 # блок записи в лог при успешных и ошибочных запросах
-if [[ "$code" == 2* ]] || [[ "$code" == 3* ]]; then
+if [[ "$curl_status" -eq 0 ]] && { [[ "$code" == 2* ]] || [[ "$code" == 3* ]] }; then
    echo "$ts OK $time" | tee /var/www/html/pulsekeeper/index.html | tee -a /var/log/pulsekeeper/keeper.log
    exit 0
 else
